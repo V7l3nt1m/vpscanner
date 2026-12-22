@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>VPScanner</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%235b9dff'/%3E%3Cpath d='M8 9l8 15 8-15' fill='none' stroke='%230f1521' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/css/xterm.css" />
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<div class="app">
+
+  <aside class="side">
+    <div class="brand">
+      <span class="mark">VP</span>
+      <div><h1>VPScanner</h1><p>Recon para bug bounty</p></div>
+    </div>
+    <button id="new-btn" class="btn primary wide">Novo scan</button>
+
+    <div class="side-head">
+      <span>Projetos <span id="scans-count" class="count">0</span></span>
+      <button id="clean-btn" class="link" title="Apaga todos os projetos que não estão em execução">Limpar concluídos</button>
+    </div>
+    <ul id="scans-ul" class="scan-list"></ul>
+    <div id="tools-warn" class="tools-warn" hidden></div>
+  </aside>
+
+  <main class="main">
+    <section id="empty" class="empty">
+      <h2>Nenhum projeto selecionado</h2>
+      <p>Crie um scan novo ou escolha um projeto na lista à esquerda.</p>
+      <button class="btn primary" data-open-new>Novo scan</button>
+    </section>
+
+    <section id="project" hidden>
+      <header class="head">
+        <div class="head-title">
+          <h2 id="p-title">—</h2>
+          <span id="p-status" class="chip"></span>
+        </div>
+        <div class="head-meta" id="p-meta"></div>
+        <div class="head-actions">
+          <button id="rename-btn" class="btn">Renomear</button>
+          <button id="resume-btn" class="btn primary" hidden>Retomar</button>
+          <button id="stop-btn" class="btn warn" hidden>Parar</button>
+          <a id="download-btn" class="btn" href="#">Baixar .zip</a>
+          <button id="delete-btn" class="btn danger">Apagar</button>
+        </div>
+      </header>
+
+      <div class="overall">
+        <div class="overall-row"><strong id="o-pct">0%</strong><span id="o-text" class="muted"></span></div>
+        <div class="track big"><span id="o-fill" class="fill"></span></div>
+      </div>
+
+      <nav class="tabs" role="tablist">
+        <button role="tab" data-tab="overview" class="active">Visão geral</button>
+        <button role="tab" data-tab="hosts">Hosts vivos <span class="count" id="t-hosts"></span></button>
+        <button role="tab" data-tab="findings">Achados <span class="count" id="t-findings"></span></button>
+        <button role="tab" data-tab="shots">Screenshots <span class="count" id="t-shots"></span></button>
+        <button role="tab" data-tab="terminal">Terminal</button>
+        <button role="tab" data-tab="files">Ficheiros</button>
+      </nav>
+
+      <!-- Visão geral -->
+      <div class="panel" data-panel="overview">
+        <div class="stage-title">Descoberta</div>
+        <div class="phases" id="phases-a"></div>
+        <div class="stage-title">Análise <span class="muted">— estas etapas rodam ao mesmo tempo</span></div>
+        <div class="phases" id="phases-b"></div>
+
+        <div class="kpis" id="kpis"></div>
+
+        <div class="charts">
+          <div class="card"><h3>Códigos HTTP</h3><div id="c-status"></div></div>
+          <div class="card"><h3>Subdomínios por domínio <span class="muted">encontrados / vivos</span></h3><div id="c-roots"></div></div>
+          <div class="card"><h3>Tecnologias mais comuns</h3><div id="c-tech"></div></div>
+          <div class="card"><h3>Servidores web</h3><div id="c-servers"></div></div>
+          <div class="card"><h3>Quem encontrou cada subdomínio</h3><div id="c-sources"></div></div>
+          <div class="card"><h3>CDN / proteção</h3><div id="c-cdn"></div></div>
+        </div>
+      </div>
+
+      <!-- Hosts -->
+      <div class="panel" data-panel="hosts" hidden>
+        <div class="toolbar">
+          <input id="h-q" type="search" placeholder="Buscar por host, título, tecnologia, IP…" />
+          <select id="h-status"><option value="">Todos os status</option><option value="2xx">2xx</option><option value="3xx">3xx</option><option value="4xx">4xx</option><option value="5xx">5xx</option></select>
+          <select id="h-root"><option value="">Todos os domínios</option></select>
+          <select id="h-tech"><option value="">Todas as tecnologias</option></select>
+          <a id="h-export" class="btn" href="#">Exportar URLs</a>
+        </div>
+        <div class="table-wrap"><table class="grid" id="h-table"></table></div>
+        <div class="pager" id="h-pager"></div>
+      </div>
+
+      <!-- Achados -->
+      <div class="panel" data-panel="findings" hidden>
+        <div class="seg" id="f-seg">
+          <button data-kind="cnames" class="active">Possível takeover <span class="count" id="f-n-cnames"></span></button>
+          <button data-kind="sensitive_wayback">Sensíveis (wayback) <span class="count" id="f-n-wb"></span></button>
+          <button data-kind="sensitive_crawl">Sensíveis (crawl) <span class="count" id="f-n-hak"></span></button>
+        </div>
+        <p id="f-help" class="muted help"></p>
+        <div class="toolbar">
+          <input id="f-q" type="search" placeholder="Filtrar…" />
+          <select id="f-cat"><option value="">Todas as categorias</option></select>
+        </div>
+        <div class="table-wrap"><table class="grid" id="f-table"></table></div>
+        <div class="pager" id="f-pager"></div>
+      </div>
+
+      <!-- Screenshots -->
+      <div class="panel" data-panel="shots" hidden>
+        <div class="toolbar"><input id="s-q" type="search" placeholder="Filtrar por host…" /></div>
+        <div id="s-grid" class="shots"></div>
+        <div class="pager" id="s-pager"></div>
+      </div>
+
+      <!-- Terminal -->
+      <div class="panel" data-panel="terminal" hidden>
+        <div class="terminal-wrap"><div id="terminal"></div></div>
+      </div>
+
+      <!-- Ficheiros -->
+      <div class="panel" data-panel="files" hidden>
+        <div class="files">
+          <div id="file-tree" class="file-tree"></div>
+          <div id="file-preview" class="file-preview"><div class="placeholder">Selecione um ficheiro</div></div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- Novo scan -->
+<dialog id="new-dialog">
+  <form id="scan-form" method="dialog" class="dlg">
+    <h2>Novo scan</h2>
+    <label for="f-name">Nome do projeto</label>
+    <input id="f-name" type="text" maxlength="80" placeholder="ex.: HackerOne — Acme" autocomplete="off" />
+
+    <label for="f-domains">Domínios <span class="muted">um por linha — aceita URL, o resto é removido</span></label>
+    <textarea id="f-domains" rows="7" placeholder="exemplo.com&#10;outro-alvo.com"></textarea>
+    <div class="dlg-line">
+      <span id="f-count" class="muted">0 domínios</span>
+      <label class="link file-btn">Importar .txt<input type="file" id="f-file" accept=".txt,text/plain" hidden></label>
+    </div>
+
+    <details>
+      <summary>Fora de escopo <span class="muted">(opcional)</span></summary>
+      <textarea id="f-excluded" rows="3" placeholder="admin.exemplo.com&#10;legado.exemplo.com"></textarea>
+      <p class="muted help">Esses hosts, e tudo que estiver abaixo deles, são descartados antes de qualquer teste.</p>
+    </details>
+
+    <fieldset>
+      <legend>Intensidade</legend>
+      <label class="opt"><input type="radio" name="profile" value="gentle"><span><strong>Cuidadosa</strong><em>Poucas requisições por segundo. Use quando o programa limita taxa.</em></span></label>
+      <label class="opt"><input type="radio" name="profile" value="balanced" checked><span><strong>Equilibrada</strong><em>Bom padrão para a maioria dos programas.</em></span></label>
+      <label class="opt"><input type="radio" name="profile" value="fast"><span><strong>Rápida</strong><em>Mais paralelismo. Só em alvos que aguentam e permitem.</em></span></label>
+    </fieldset>
+
+    <div class="dlg-grid">
+      <label>Screenshots
+        <select id="f-shots">
+          <option value="all" selected>Todos os hosts vivos (padrão)</option>
+          <option value="smart">Inteligente (só páginas distintas)</option>
+          <option value="off">Desligado</option>
+        </select>
+      </label>
+      <label>Máx. screenshots <input id="f-maxshots" type="number" min="1" max="20000" value="20000"></label>
+      <label>Tentativas por comando <input id="f-retries" type="number" min="0" max="10" value="2"></label>
+    </div>
+    <div class="dlg-line">
+      <label class="check"><input type="checkbox" id="f-wayback" checked> Coletar URLs do wayback</label>
+      <label class="check"><input type="checkbox" id="f-crawl" checked> Fazer crawl</label>
+    </div>
+
+    <details>
+      <summary>Limites de taxa, DNS e takeover <span class="muted">(avançado)</span></summary>
+      <div class="dlg-grid">
+        <label>Req/s por programa <input id="f-rate" type="number" min="0" max="5000" value="0" placeholder="0 = perfil"></label>
+        <label>Req/s por domínio <input id="f-trate" type="number" min="0" max="1000" value="0" placeholder="0 = perfil"></label>
+        <label>Motor DNS
+          <select id="f-dns"><option value="dnsx">dnsx</option><option value="puredns">puredns + massdns (listas enormes)</option></select>
+        </label>
+      </div>
+      <textarea id="f-resolvers" rows="2" placeholder="Resolvedores próprios, um IP por linha (vazio = resolvers.txt da pasta do projeto, usado por dnsx e puredns)"></textarea>
+      <p class="muted help">Use os limites que o programa permite. Cada host também é limitado por IP, para nenhum servidor receber rajadas.</p>
+      <label class="check"><input type="checkbox" id="f-takeover"> Verificar candidatos de takeover com nuclei (só se o programa permite scan automatizado)</label>
+    </details>
+
+    <label class="check confirm"><input type="checkbox" id="f-confirm"> Tenho autorização para testar estes alvos e todos estão dentro do escopo do programa.</label>
+    <p id="form-error" class="form-error" hidden></p>
+    <div class="dlg-actions">
+      <button type="button" class="btn" data-close>Cancelar</button>
+      <button type="submit" class="btn primary" id="start-btn" disabled>Iniciar scan</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Confirmação -->
+<dialog id="confirm-dialog">
+  <form method="dialog" class="dlg small">
+    <h2 id="cf-title">Confirmar</h2>
+    <p id="cf-text"></p>
+    <div class="dlg-actions">
+      <button value="cancel" class="btn">Cancelar</button>
+      <button value="ok" class="btn danger" id="cf-ok">Apagar</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="lightbox"><button class="btn" data-close style="float:right">Fechar</button><p id="lb-label" class="mono"></p><img id="lb-img" alt=""></dialog>
+
+<script src="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/lib/xterm.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@xterm/addon-fit@0.10.0/lib/addon-fit.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
